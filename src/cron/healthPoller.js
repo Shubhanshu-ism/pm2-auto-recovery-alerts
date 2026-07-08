@@ -17,7 +17,13 @@ const {
 
 const tracker = new FailureTracker();
 
-async function recordRecovery(healthTarget, method, reason, startTime, incidentId) {
+async function recordRecovery(
+  healthTarget,
+  method,
+  reason,
+  startTime,
+  incidentId,
+) {
   const durationMs = Date.now() - startTime;
   const updateQuery = {
     lastRecoveryAt: new Date(),
@@ -46,7 +52,10 @@ async function pingTarget(healthTarget) {
  * Not generic polling — specifically confirms recovery succeeded.
  */
 async function verifyRecovery(healthTarget) {
-  logger.info({ event: 'recovery.verify_start', healthTarget: healthTarget.name });
+  logger.info({
+    event: 'recovery.verify_start',
+    healthTarget: healthTarget.name,
+  });
   let attempts = 0;
 
   while (attempts < RECOVERY_POLL_MAX_ATTEMPTS) {
@@ -116,10 +125,18 @@ async function processHealthResult(healthTarget, result) {
       await handleHealthy(healthTarget, healthTargetId);
       break;
     case 'dependency_down':
-      await handleDependencyDown(healthTarget, healthTargetId, result.responseData);
+      await handleDependencyDown(
+        healthTarget,
+        healthTargetId,
+        result.responseData,
+      );
       break;
     case 'down':
-      await handleTargetDown(healthTarget, healthTargetId, result.failureReason);
+      await handleTargetDown(
+        healthTarget,
+        healthTargetId,
+        result.failureReason,
+      );
       break;
   }
 }
@@ -137,11 +154,18 @@ async function handleHealthy(healthTarget, healthTargetId) {
     );
     tracker.reset(healthTargetId);
   } else {
-    logger.info({ event: 'healthTarget.healthy', healthTarget: healthTarget.name });
+    logger.info({
+      event: 'healthTarget.healthy',
+      healthTarget: healthTarget.name,
+    });
   }
 }
 
-async function handleDependencyDown(healthTarget, healthTargetId, responseData) {
+async function handleDependencyDown(
+  healthTarget,
+  healthTargetId,
+  responseData,
+) {
   if (tracker.getCount(healthTargetId) === 0) {
     logger.error({
       event: 'healthTarget.dependency_down',
@@ -212,7 +236,13 @@ async function attemptSSHRecovery(healthTarget, healthTargetId, failureReason) {
 
     const recovered = await verifyRecovery(healthTarget);
     if (recovered) {
-      await recordRecovery(healthTarget, 'ssh', failureReason, startTime, incidentId);
+      await recordRecovery(
+        healthTarget,
+        'ssh',
+        failureReason,
+        startTime,
+        incidentId,
+      );
       tracker.reset(healthTargetId);
       await sendFlockAlert(
         healthTarget.name,
@@ -249,7 +279,10 @@ function startHealthPoller() {
           sequence: 1,
         });
 
-        logger.info({ event: 'poller.targets_fetched', count: healthTargets.length });
+        logger.info({
+          event: 'poller.targets_fetched',
+          count: healthTargets.length,
+        });
 
         // Cleanup state for healthTargets that were deleted from the database
         tracker.cleanup(healthTargets.map(t => t._id.toString()));
@@ -282,7 +315,9 @@ function startHealthPoller() {
       }
 
       // Wait before the next cycle starts
-      await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS));
+      await new Promise(resolve => {
+        setTimeout(resolve, POLL_INTERVAL_MS);
+      });
     }
   }, BOOT_DELAY_MS);
 }

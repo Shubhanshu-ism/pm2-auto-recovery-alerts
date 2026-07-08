@@ -27,7 +27,7 @@ const healthTargetSchema = new mongoose.Schema(
     lastRecoveryAt: { type: Date, default: null },
     lastRecoveryMethod: {
       type: String,
-      enum: ['webhook', 'ssh', null],
+      enum: ['ssh', null],
       default: null,
     },
     lastRecoveryReason: { type: String, default: null },

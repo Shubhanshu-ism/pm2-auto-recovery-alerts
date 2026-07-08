@@ -26,10 +26,6 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(logIncomingRequests);
 
-const webhookRouter = require('./api/webhookReceiver.js');
-
-app.use('/api/v1/alerts', webhookRouter);
-
 app.get('/health', (req, res) =>
   res.status(200).json({
     message: 'API is working',
