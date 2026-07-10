@@ -1,12 +1,12 @@
 {
-  "name": "phoenix",
+  "name": "pm2-auto-recovery-alerts",
   "version": "1.0.0",
   "description": "Health monitoring and auto-recovery engine",
   "main": "src/app.js",
   "scripts": {
     "start": "node src/app.js",
     "dev": "nodemon src/app.js",
-    "start:prod": "pm2 start src/app.js --name phoenix",
+    "start:prod": "pm2 start src/app.js --name pm2-auto-recovery-alerts",
     "lint": "eslint . --ext .js",
     "lint:fix": "npm run lint -- --fix",
     "test": "echo \"Error: no test specified\" && exit 1"
