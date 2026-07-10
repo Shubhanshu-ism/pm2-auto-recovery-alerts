@@ -1,0 +1,6 @@
+bin/
+config/
+logs/
+static/
+docs/
+.gitsecret/

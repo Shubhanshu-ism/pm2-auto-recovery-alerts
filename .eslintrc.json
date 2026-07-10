@@ -1,0 +1,91 @@
+{
+  "extends": ["airbnb-base", "prettier", "plugin:node/recommended"],
+  "plugins": ["prettier", "import"],
+  "parserOptions": {
+    "sourceType": "module",
+    "ecmaVersion": 2022
+  },
+  "env": {
+    "node": true,
+    "es2022": true
+  },
+  "rules": {
+    "prettier/prettier": "error",
+    "spaced-comment": "off",
+    "no-console": "warn",
+    "eqeqeq": "warn",
+    "consistent-return": "off",
+    "func-names": "off",
+    "object-shorthand": "off",
+    "no-process-exit": "off",
+    "no-param-reassign": "off",
+    "no-return-await": "off",
+    "no-underscore-dangle": "off",
+    "class-methods-use-this": "off",
+    "prefer-destructuring": ["error", { "object": true, "array": false }],
+    "no-unused-vars": ["error", { "argsIgnorePattern": "req|res|next|val" }],
+    "import/extensions": [
+      "error",
+      "ignorePackages",
+      { "js": "always", "mjs": "always" }
+    ],
+    "import/no-unresolved": ["error", { "ignore": ["^uuid$"] }],
+    "node/no-missing-require": ["error", { "allowModules": ["uuid"] }],
+    "import/no-named-as-default-member": "off",
+    "import/prefer-default-export": "off",
+    "import/no-named-as-default": "off",
+    "no-await-in-loop": "off",
+    "no-plusplus": "off",
+    "no-continue": "off",
+    "no-void": "off",
+    "radix": "off",
+    "default-param-last": "off",
+    "arrow-body-style": ["error", "as-needed"],
+    "no-restricted-globals": [
+      "error",
+      "event",
+      "fdescribe",
+      "fit",
+      "jest",
+      "describe",
+      "it"
+    ],
+    "no-restricted-syntax": [
+      "error",
+      "ForInStatement",
+      "LabeledStatement",
+      "WithStatement"
+    ],
+    "no-nested-ternary": "off",
+    "no-use-before-define": [
+      "error",
+      { "functions": false, "classes": true, "variables": false }
+    ],
+    "no-shadow": ["error", { "allow": ["error", "err"] }],
+    "prefer-destructuring": "off",
+    "default-case": "off",
+    "no-empty": ["error", { "allowEmptyCatch": true }],
+    "node/no-unsupported-features/es-syntax": [
+      "error",
+      { "version": ">=18.0.0", "ignores": ["modules"] }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["resources/invoice-pdf/services/pdfGenerator.js"],
+      "env": { "browser": true }
+    },
+    {
+      "files": [
+        "src/scripts/**",
+        "scripts/**",
+        "debug_*.js",
+        "inspect_*.js",
+        "resources/dashboard/model.js"
+      ],
+      "rules": {
+        "no-console": "off"
+      }
+    }
+  ]
+}
