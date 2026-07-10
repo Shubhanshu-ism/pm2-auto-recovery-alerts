@@ -12,6 +12,17 @@ Phoenix is a resilient **health-monitoring and auto-recovery engine**. It contin
 - **Flock alerting** — Webhook notifications for failures, escalations, and recoveries (FlockML-formatted)
 - **Recovery telemetry** — Successful SSH recoveries recorded on the target document in MongoDB
 
+## Why use Phoenix? (When PM2 isn't enough)
+
+PM2 is excellent at restarting processes that crash (e.g. `process.exit(1)` or fatal uncaught exceptions). However, **PM2 cannot detect application-level zombie states.** 
+
+You need Phoenix when:
+* **Event Loop Blocked:** The Node.js process is technically "running", but it's frozen and cannot accept HTTP requests.
+* **Database Deadlocks:** The API is up, but all connections to the database are stuck.
+* **Memory Leaks:** The application is crawling and dropping requests, but hasn't OOM-crashed yet.
+
+In these scenarios, PM2 thinks the process is perfectly healthy (`status: online`), but your users are getting timeouts. Phoenix actively pings the HTTP endpoints, detects these silent failures, and forcibly kicks PM2 over SSH to resolve the zombie state.
+
 ## How it works (short)
 
 ```
