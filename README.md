@@ -1,93 +1,258 @@
-# phoenix
+# Phoenix
 
+Phoenix is a resilient **health-monitoring and auto-recovery engine**. It continuously polls configured HTTP endpoints and can automatically SSH into a target host to start or restart PM2 processes when a service stays down past a failure threshold.
 
+> **Full technical documentation:** [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) — architecture, data model, poller lifecycle, SSH recovery, alerting, deployment, and operational constraints as implemented today.
 
-## Getting started
+## Features
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- **Health polling** — Sequential HTTP checks with per-target timeout, auth token header, priority ordering, and cycle jitter
+- **Smart failure handling** — Consecutive-failure tracking, first-failure alerts, dependency (HTTP 503) vs full-down distinction
+- **SSH auto-recovery** — Key or password auth; PM2 `describe` to choose start vs restart; post-recovery health verification
+- **Flock alerting** — Webhook notifications for failures, escalations, and recoveries (FlockML-formatted)
+- **Recovery telemetry** — Successful SSH recoveries recorded on the target document in MongoDB
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## How it works (short)
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/gopaisa/backend/phoenix.git
-git branch -M main
-git push -uf origin main
+Boot → wait 5s → loop forever:
+  jitter → load active HealthTargets from MongoDB
+  for each target (priority ↓, sequence ↑):
+    GET url with x-health-token
+    if down: increment failures → at threshold: SSH + PM2 recovery → verify
+    if 503: alert dependency issue (no SSH)
+    if healthy after failures: native recovery alert
+  sleep ~30s
 ```
 
-## Integrate with your tools
+**Important:** Failure state is **in-memory**. Run **one Phoenix process only** (do not use PM2 cluster mode).
 
-* [Set up project integrations](https://gitlab.com/gopaisa/backend/phoenix/-/settings/integrations)
+## Getting started (Beginner Setup)
 
-## Collaborate with your team
+Phoenix can be run either directly on your local machine using Node.js, or inside isolated containers using Docker. 
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+### Method 1: Docker & Containerization (Easiest)
+If you don't want to install databases or configure environments manually, Docker handles everything for you. 
 
-## Test and Deploy
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) on your machine.
+2. Clone this repository and open the folder in your terminal.
+3. Copy the example environment file:
+   ```bash
+   cp .env.example .env
+   ```
+4. Start the entire stack (Phoenix + MongoDB) in the background:
+   ```bash
+   docker-compose up -d
+   ```
+5. To view the live logs of the engine running:
+   ```bash
+   docker-compose logs -f
+   ```
+6. To shut everything down when you are finished:
+   ```bash
+   docker-compose down
+   ```
+*Note: SSH recovery from Docker requires mounting private keys (or using password auth). Default compose does not mount `~/.ssh`.*
 
-Use the built-in continuous integration in GitLab.
+### Method 2: Local Setup (Node.js)
+If you prefer running the code directly on your machine without Docker:
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+1. Ensure you have **Node.js v18+** installed.
+2. Ensure you have **MongoDB** installed and running locally on port 27017.
+3. Clone the repository and install dependencies:
+   ```bash
+   npm install
+   ```
+4. Copy the environment file and customize your variables (e.g. `API_KEY`):
+   ```bash
+   cp .env.example .env
+   ```
+5. Start the development server (auto-restarts on code changes):
+   ```bash
+   npm run dev
+   ```
 
-***
+### Environment variables
 
-# Editing this README
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PORT` | `3000` | HTTP port |
+| `MONGODB_URI` | `mongodb://localhost:27017/phoenix` | MongoDB connection string |
+| `FLOCK_WEBHOOK_URL` | — | Flock webhook; if unset, alerts are log-only |
+| `NODE_ENV` | — | `production` enables file logs under `logs/` |
+| `LOG_LEVEL` | `info` | Winston log level |
+| `SSH_KEYS_DIR` | `~/.ssh/` | Override the default directory where SSH keys are loaded from |
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## Configuring targets
 
-## Suggestions for a good README
+Phoenix provides a secured HTTP API to manage your `HealthTarget` documents. 
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+### Setting your API Key
+Before using the API, you must generate a secret key and add it to your `.env` file:
+```env
+API_KEY=your_super_secret_random_string_here
+```
+All API requests must include this key in the `X-API-Key` header.
 
-## Name
-Choose a self-explaining name for your project.
+### API Schema example
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```json
+{
+  "name": "My Node.js Microservice",
+  "url": "http://10.0.0.55:4000/health",
+  "token": "shared-secret-token",
+  "timeout": 5000,
+  "isActive": true,
+  "priority": 1,
+  "sequence": 1,
+  "ssh": {
+    "enabled": true,
+    "host": "10.0.0.55",
+    "port": 22,
+    "username": "deploy",
+    "sshCredential": "id_rsa",
+    "pm2AppName": "my-microservice",
+    "projectPath": "/var/www/my-microservice",
+    "startCommand": "pm2 start ecosystem.config.js",
+    "restartCommand": "pm2 restart my-microservice",
+    "sshFailureThreshold": 3
+  }
+}
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+| Field | Notes |
+|-------|--------|
+| `token` | **Required.** Sent as `x-health-token` on every health request |
+| `ssh.sshCredential` | Private key **filename** (e.g. `id_rsa`). By default searched in `~/.ssh/`, but can be overridden with `SSH_KEYS_DIR` env variable. |
+| `ssh.sshPassword` | Optional; if set, used instead of key auth |
+| `ssh.sshFailureThreshold` | Consecutive downs before SSH recovery (default `3`) |
+| `priority` / `sequence` | Sort: higher priority first, then lower sequence |
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+Full field list and recovery telemetry fields: [docs/DOCUMENTATION.md §6](docs/DOCUMENTATION.md#6-data-model--healthtarget).
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+### Example: Creating a target via API
+```bash
+curl -X POST http://localhost:3000/api/targets \
+  -H "X-API-Key: your_super_secret_random_string_here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "My Node.js Microservice",
+    "url": "http://10.0.0.55:4000/health",
+    "token": "shared-secret-token",
+    "timeout": 5000,
+    "priority": 1,
+    "sequence": 1,
+    "isActive": true,
+    "ssh": {
+      "enabled": true,
+      "host": "10.0.0.55",
+      "port": 22,
+      "username": "deploy",
+      "sshCredential": "id_rsa",
+      "pm2AppName": "my-microservice",
+      "projectPath": "/var/www/html/my-microservice",
+      "startCommand": "pm2 start ecosystem.config.js",
+      "restartCommand": "pm2 restart my-microservice",
+      "sshFailureThreshold": 3
+    }
+  }'
+```
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+## HTTP APIs
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### Target Management API
+*(Note: All `/api/targets` endpoints require the `X-API-Key` header).*
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+#### 1. List all targets (GET)
+```bash
+curl -X GET http://localhost:3000/api/targets \
+  -H "X-API-Key: your_super_secret_random_string_here"
+```
+
+#### 2. Get a single target by ID (GET)
+```bash
+curl -X GET http://localhost:3000/api/targets/<TARGET_ID> \
+  -H "X-API-Key: your_super_secret_random_string_here"
+```
+
+#### 3. Update a target (PUT)
+Overrides the config fields.
+```bash
+curl -X PUT http://localhost:3000/api/targets/<TARGET_ID> \
+  -H "X-API-Key: your_super_secret_random_string_here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "My Node.js Microservice (Updated)",
+    "url": "http://10.0.0.55:4000/health",
+    "token": "skip",
+    "isActive": false,
+    "ssh": {
+      "enabled": false
+    }
+  }'
+```
+
+#### 4. Delete a target (DELETE)
+Hard deletes a target permanently.
+```bash
+curl -X DELETE http://localhost:3000/api/targets/<TARGET_ID> \
+  -H "X-API-Key: your_super_secret_random_string_here"
+```
+
+### Liveness API
+Only the process liveness endpoint is exposed publicly:
+
+```http
+GET /health
+```
+
+```json
+{
+  "message": "API is working",
+  "status": 200,
+  "error": false,
+  "data": {}
+}
+```
+
+## Project layout
+
+```
+src/
+  app.js                 # Express + bootstrap + graceful shutdown
+  config/                # constants, DB, logger
+  core/FailureTracker.js # in-memory failure counts & recovery locks
+  cron/healthPoller.js   # poll loop, alerts, recovery orchestration
+  models/HealthTarget.js # Mongoose schema
+  utils/                 # SSH recovery, Flock, request ID, errors
+docs/DOCUMENTATION.md    # Detailed technical documentation
+```
+
+## Scripts
+
+| Command | Description |
+|---------|-------------|
+| `npm start` | Run with Node |
+| `npm run dev` | Nodemon |
+| `npm run start:prod` | PM2 **single** process named `phoenix` |
+| `npm run lint` | ESLint |
+
+## Timing defaults (code constants)
+
+| Constant | Value | Meaning |
+|----------|-------|---------|
+| Boot delay | 5s | Before first poll cycle |
+| Poll interval | 30s | Between cycles |
+| Jitter | 0–5s | Random delay per cycle start |
+| Max consecutive failures | 10 | Target skipped until process restart if still failing |
+| Recovery verify | 12 × 5s | Post-SSH health confirmation window |
+
+See `src/config/constants.js` and [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
 
 ## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+ISC — see [LICENSE](LICENSE).

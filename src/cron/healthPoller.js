@@ -3,7 +3,7 @@
 const axios = require('axios');
 const HealthTarget = require('../models/HealthTarget.js');
 const logger = require('../config/logger.js');
-const { sendFlockAlert } = require('../utils/flockNotifier.js');
+const { sendAlert } = require('../utils/notifier.js');
 const { executeSSHRecovery } = require('../utils/sshRecovery.js');
 const FailureTracker = require('../core/FailureTracker.js');
 const {
@@ -148,7 +148,7 @@ async function handleHealthy(healthTarget, healthTargetId) {
       healthTarget: healthTarget.name,
       priorFailures: tracker.getCount(healthTargetId),
     });
-    await sendFlockAlert(
+    await sendAlert(
       healthTarget.name,
       '✅ RECOVERED! Service is back online naturally.',
     );
@@ -172,7 +172,7 @@ async function handleDependencyDown(
       healthTarget: healthTarget.name,
       details: responseData,
     });
-    await sendFlockAlert(
+    await sendAlert(
       healthTarget.name,
       `⚠️ **Dependency Issue**:\nNode is alive but returned 503.\nDetails: ${JSON.stringify(responseData.data || responseData)}`,
     );
@@ -191,7 +191,7 @@ async function handleTargetDown(healthTarget, healthTargetId, failureReason) {
   });
 
   if (tracker.isFirstFailure(healthTargetId)) {
-    await sendFlockAlert(
+    await sendAlert(
       healthTarget.name,
       `⚠️ **Failure Detected**\nError: ${failureReason}`,
     );
@@ -208,7 +208,7 @@ async function handleTargetDown(healthTarget, healthTargetId, failureReason) {
 
 async function attemptSSHRecovery(healthTarget, healthTargetId, failureReason) {
   if (!healthTarget.ssh?.enabled) {
-    await sendFlockAlert(
+    await sendAlert(
       healthTarget.name,
       '❌ **SSH Recovery Disabled**\nManual intervention required immediately!',
     );
@@ -219,7 +219,7 @@ async function attemptSSHRecovery(healthTarget, healthTargetId, failureReason) {
 
   try {
     const startTime = Date.now();
-    await sendFlockAlert(
+    await sendAlert(
       healthTarget.name,
       `🔧 **Escalating to SSH Recovery**\nIncident ID: ${incidentId}`,
     );
@@ -227,7 +227,7 @@ async function attemptSSHRecovery(healthTarget, healthTargetId, failureReason) {
     const result = await executeSSHRecovery(healthTarget, incidentId);
 
     if (!result.success) {
-      await sendFlockAlert(
+      await sendAlert(
         healthTarget.name,
         `❌ **SSH Recovery Aborted**\nStage: ${result.stage}\nReason: ${result.reason}\nDiagnostics: ${result.diagnosticsPath || 'None'}`,
       );
@@ -244,12 +244,12 @@ async function attemptSSHRecovery(healthTarget, healthTargetId, failureReason) {
         incidentId,
       );
       tracker.reset(healthTargetId);
-      await sendFlockAlert(
+      await sendAlert(
         healthTarget.name,
         `✅ **SSH Recovery Successful!**\nRecovery Type: ${result.recoveryType}\nIncident: ${incidentId}\nTime taken: ${Date.now() - startTime}ms\nDiagnostics: ${result.diagnosticsPath}`,
       );
     } else {
-      await sendFlockAlert(
+      await sendAlert(
         healthTarget.name,
         `❌ **SSH Recovery Failed**\nStage: verify\nReason: PM2 restarted but app didn't recover.\nDiagnostics: ${result.diagnosticsPath}`,
       );

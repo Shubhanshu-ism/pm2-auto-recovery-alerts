@@ -1,7 +1,7 @@
 {
   "name": "phoenix",
   "version": "1.0.0",
-  "description": "Health monitoring and auto-recovery engine for payment services",
+  "description": "Health monitoring and auto-recovery engine",
   "main": "src/app.js",
   "scripts": {
     "start": "node src/app.js",
@@ -11,8 +11,8 @@
     "lint:fix": "npm run lint -- --fix",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": ["health-check", "monitoring", "auto-recovery", "ssh", "pm2", "uptime"],
+  "author": "Shubhanshu",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {

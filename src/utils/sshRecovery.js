@@ -38,7 +38,8 @@ function validateInput(target) {
 }
 
 function resolvePrivateKeyPath(sshCredential) {
-  return path.join(os.homedir(), '.ssh', sshCredential);
+  const baseDir = process.env.SSH_KEYS_DIR || path.join(os.homedir(), '.ssh');
+  return path.join(baseDir, sshCredential);
 }
 
 async function checkPM2Status(ssh, pm2AppName, incidentId) {

@@ -8,6 +8,7 @@ const globalErrorCatcher = require('./utils/errorHandler.js');
 const { startHealthPoller } = require('./cron/healthPoller.js');
 const { DEFAULT_PORT } = require('./config/constants.js');
 const connectDB = require('./config/db.js');
+const healthTargetRoutes = require('./routes/healthTargetRoutes.js');
 
 process.on('uncaughtException', err => {
   logger.error('Uncaught Exception', err);
@@ -34,6 +35,8 @@ app.get('/health', (req, res) =>
     data: {},
   }),
 );
+
+app.use('/api/targets', healthTargetRoutes);
 
 app.use(globalErrorCatcher);
 

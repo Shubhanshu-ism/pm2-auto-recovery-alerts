@@ -1,5 +1,5 @@
 const axios = require('axios');
-const logger = require('../config/logger.js');
+const logger = require('../../config/logger.js');
 
 /**
  * Escapes characters for valid XML (FlockML).
